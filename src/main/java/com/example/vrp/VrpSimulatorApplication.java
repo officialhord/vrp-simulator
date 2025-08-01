@@ -28,14 +28,13 @@ public class VrpSimulatorApplication {
         GoogleMapsDistanceMatrixService googleMapsService = new GoogleMapsDistanceMatrixService();
 
         // --- 2. Define Problem Data (Example Data) ---
-        // Locations (simulated for Lagos)
-        Location depotLocation = new Location("depot1", 6.5244, 3.3792); // Lagos Island
-        Location cust1Loc = new Location("cust1", 6.605874, 3.349187); // Ikeja
-        Location cust2Loc = new Location("cust2", 6.4528, 3.3986); // Victoria Island
-        Location cust3Loc = new Location("cust3", 6.5594, 3.3672); // Surulere
-        Location cust4Loc = new Location("cust4", 6.4447, 3.4735); // Lekki
-        Location cust5Loc = new Location("cust5", 6.5910, 3.3429); // Mushin
-
+// Central London Postcodes and their approximate coordinates
+        Location depotLocation = new Location("depot1", 51.5074, -0.1278); // Central London (Trafalgar Square)
+        Location cust1Loc = new Location("cust1", 51.5208, -0.0985); // Islington, North London (Angel)
+        Location cust2Loc = new Location("cust2", 51.5034, -0.1989); // Kensington, West London
+        Location cust3Loc = new Location("cust3", 51.5078, -0.0768); // Tower of London, East London
+        Location cust4Loc = new Location("cust4", 51.5305, -0.0450); // Hackney, East London
+        Location cust5Loc = new Location("cust5", 51.4646, -0.1085); // Brixton, South London
         Depot depot = new Depot("D1", depotLocation);
 
         // Customers (demand in units, readyTime/dueTime in minutes from some arbitrary start, e.g., 8 AM)
