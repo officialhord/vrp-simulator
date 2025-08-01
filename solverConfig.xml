@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<solver xmlns="https://timefold.ai/xsd/solver" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="https://timefold.ai/xsd/solver https://timefold.ai/xsd/solver/solver.xsd">
+
+    <solutionClass>com.example.vrp.domain.VehicleRoutingSolution</solutionClass>
+    <entityClass>com.example.vrp.domain.Vehicle</entityClass>
+
+    <scoreDirectorFactory>
+        <constraintProviderClass>com.example.vrp.solver.VehicleRoutingConstraintProvider</constraintProviderClass>
+        <constraintStreamMechanism>BAVET</constraintStreamMechanism>
+        <variableListener>
+            <entityClass>com.example.vrp.domain.Vehicle</entityClass>
+            <variableName>customers</variableName> <variableListenerClass>com.example.vrp.solver.VehicleReadyTimeUpdatingVariableListener</variableListenerClass>
+        </variableListener>
+    </scoreDirectorFactory>
+
+    <termination>
+        <spentLimit>30s</spentLimit>
+    </termination>
+
+    <constructionHeuristic>
+        <constructionHeuristicType>FIRST_FIT_DECREASING</constructionHeuristicType> </constructionHeuristic>
+
+    <localSearch>
+        <unionMoveSelector>
+            <changeMoveSelector/>
+            <swapMoveSelector/>
+            <tailChainSwapMoveSelector/>
+            <listChangeMoveSelector/> <listSwapMoveSelector/>   </unionMoveSelector>
+        <acceptor>
+            <entityTabuRatio>0.75</entityTabuRatio> </acceptor>
+        <forager>
+            <acceptedCountLimit>1000</acceptedCountLimit>
+        </forager>
+    </localSearch>
+
+</solver>

@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>VRP Simulator - Google Maps</title>
+    <meta name="viewport" content="initial-scale=1.0, user-scalable=no">
+    <meta charset="utf-8">
+    <style>
+        html, body {
+            height: 100%;
+            margin: 0;
+            padding: 0;
+        }
+        #map {
+            height: 100%;
+        }
+        #controls {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background-color: white;
+            padding: 10px;
+            border-radius: 5px;
+            box-shadow: 0 2px 6px rgba(0,0,0,.3);
+            z-index: 1;
+        }
+    </style>
+</head>
+<body>
+<div id="map"></div>
+<div id="controls">
+    <h2>VRP Simulation</h2>
+    <button onclick="fetchAndDisplayRoutes()">Run Simulation</button>
+    <div id="status"></div>
+</div>
+
+<script>
+    let map;
+    const infoWindow = new google.maps.InfoWindow();
+    let currentMarkers = [];
+    let currentPolylines = [];
+    const vehicleColors = ['#FF0000', '#0000FF', '#00FF00', '#FFFF00', '#FF00FF', '#00FFFF']; // Red, Blue, Green, Yellow, Magenta, Cyan
+
+    function initMap() {
+        map = new google.maps.Map(document.getElementById("map"), {
+            zoom: 12,
+            center: { lat: 6.5244, lng: 3.3792 } // Lagos, Nigeria
+        });
+        // You might want to disable the default DirectionsRenderer if drawing custom polylines.
+        // directionsService = new google.maps.DirectionsService();
+        // directionsRenderer = new google.maps.DirectionsRenderer({ map: map });
+    }
+
+    async function fetchAndDisplayRoutes() {
+        document.getElementById('status').innerText = 'Running simulation...';
+        // Clear previous markers and polylines
+        currentMarkers.forEach(marker => marker.setMap(null));
+        currentPolylines.forEach(polyline => polyline.setMap(null));
+        currentMarkers = [];
+        currentPolylines = [];
+
+        try {
+            // In a real application, you'd send VRP problem data here
+            // For this example, we assume the backend solves a predefined problem
+            // and returns the structured route data.
+            const response = await fetch('/api/solveVrp', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ /* Your VRP problem input if applicable */ })
+            });
+
+            if (!response.ok) {
+                const errorText = await response.text();
+                throw new Error(`HTTP error! status: ${response.status}, message: ${errorText}`);
+            }
+
+            const data = await response.json(); // This will be your VehicleRoutingSolution serialized
+            document.getElementById('status').innerText = 'Simulation complete!';
+            displayRoutes(data);
+
+        } catch (error) {
+            console.error("Error fetching or displaying routes:", error);
+            document.getElementById('status').innerText = 'Error: ' + error.message;
+        }
+    }
+
+    function displayRoutes(solution) {
+        // Assuming `solution` is the JSON representation of `VehicleRoutingSolution`
+        // You might need to adjust based on the exact JSON structure your backend provides.
+
+        if (!solution || !solution.vehicleList) {
+            console.error("Invalid solution data:", solution);
+            return;
+        }
+
+        solution.vehicleList.forEach((vehicle, vehicleIndex) => {
+            if (!vehicle.customers || vehicle.customers.length === 0) {
+                console.log(`Vehicle ${vehicle.id} has no assigned customers.`);
+                return;
+            }
+
+            const pathCoordinates = [];
+            const color = vehicleColors[vehicleIndex % vehicleColors.length];
+
+            // Add depot as the start of the path
+            const depotLoc = vehicle.depot.location;
+            pathCoordinates.push({ lat: depotLoc.latitude, lng: depotLoc.longitude });
+
+            // Mark depot
+            const depotMarker = new google.maps.Marker({
+                position: { lat: depotLoc.latitude, lng: depotLoc.longitude },
+                map: map,
+                icon: {
+                    path: google.maps.SymbolPath.FORWARD_CLOSED_ARROW,
+                    scale: 5,
+                    strokeColor: '#000000',
+                    fillColor: color,
+                    fillOpacity: 0.8
+                },
+                title: `Depot: ${vehicle.depot.id}`
+            });
+            currentMarkers.push(depotMarker);
+            depotMarker.addListener('click', () => {
+                infoWindow.setContent(`<h3>Depot: ${vehicle.depot.id}</h3>`);
+                infoWindow.open(map, depotMarker);
+            });
+
+            // Add customers to the path and mark them
+            vehicle.customers.forEach(customer => {
+                const custLoc = customer.location;
+                pathCoordinates.push({ lat: custLoc.latitude, lng: custLoc.longitude });
+
+                const customerMarker = new google.maps.Marker({
+                    position: { lat: custLoc.latitude, lng: custLoc.longitude },
+                    map: map,
+                    label: {
+                        text: customer.id,
+                        fontWeight: 'bold',
+                        fontSize: '14px',
+                        color: '#000'
+                    },
+                    title: `Customer: ${customer.id}`
+                });
+                currentMarkers.push(customerMarker);
+                customerMarker.addListener('click', () => {
+                    infoWindow.setContent(`
+                            <h3>Customer: ${customer.id}</h3>
+                            <p>Demand: ${customer.demand}</p>
+                            <p>Assigned to: ${vehicle.id}</p>
+                            <p>Time Window: ${customer.readyTime} - ${customer.dueTime} (min)</p>
+                            <p>Arrival Time: ${customer.arrivalTime} (min)</p>
+                            <p>Departure Time: ${customer.departureTime} (min)</p>
+                        `);
+                    infoWindow.open(map, customerMarker);
+                });
+            });
+
+            // Add depot as the end of the path (return trip)
+            pathCoordinates.push({ lat: depotLoc.latitude, lng: depotLoc.longitude });
+
+            // Draw the polyline for the vehicle's route
+            const vehiclePath = new google.maps.Polyline({
+                path: pathCoordinates,
+                geodesic: true,
+                strokeColor: color,
+                strokeOpacity: 0.8,
+                strokeWeight: 4
+            });
+            vehiclePath.setMap(map);
+            currentPolylines.push(vehiclePath);
+
+            // Fit map to bounds of all points in this route
+            const bounds = new google.maps.LatLngBounds();
+            pathCoordinates.forEach(coord => bounds.extend(coord));
+            map.fitBounds(bounds);
+        });
+
+        // Handle unassigned customers (if your constraints allow them)
+        const unassignedCustomers = solution.customerList.filter(c => c.vehicle === null);
+        unassignedCustomers.forEach(customer => {
+            const marker = new google.maps.Marker({
+                position: { lat: customer.location.latitude, lng: customer.location.longitude },
+                map: map,
+                icon: {
+                    path: google.maps.SymbolPath.CIRCLE,
+                    scale: 8,
+                    strokeColor: '#AAAAAA', // Grey for unassigned
+                    fillColor: '#FFD700', // Gold fill
+                    fillOpacity: 0.8
+                },
+                title: `UNASSIGNED: ${customer.id}`
+            });
+            currentMarkers.push(marker);
+            marker.addListener('click', () => {
+                infoWindow.setContent(`
+                        <h3>UNASSIGNED Customer: ${customer.id}</h3>
+                        <p>Demand: ${customer.demand}</p>
+                        <p>Time Window: ${customer.readyTime} - ${customer.dueTime} (min)</p>
+                    `);
+                infoWindow.open(map, marker);
+            });
+        });
+    }
+</script>
+<script async defer
+        src="https://maps.googleapis.com/maps/api/js?key=YOUR_Maps_API_KEY&callback=initMap">
+</script>
+</body>
+</html>
